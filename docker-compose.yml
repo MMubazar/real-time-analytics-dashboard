@@ -1,0 +1,127 @@
+# ---------------------------------------------------------------------------
+# Full stack: MongoDB, Redis, API, web.
+#
+#   cp .env.example .env
+#   docker compose up -d --build
+#   docker compose run --rm api node apps/api/dist/scripts/seed.js   # optional
+#
+# Then open http://localhost:3000 and sign in as admin@acme.test / Password123!
+# ---------------------------------------------------------------------------
+
+name: realtime-analytics
+
+services:
+  mongo:
+    # Pinned to a minor. MongoDB 5.0+ is a hard requirement: the aggregation
+    # pipelines use `$dateTrunc`, which does not exist before it.
+    image: mongo:8.0
+    restart: unless-stopped
+    command: ['--wiredTigerCacheSizeGB', '1']
+    environment:
+      MONGO_INITDB_DATABASE: analytics
+    volumes:
+      - mongo-data:/data/db
+    ports:
+      # Exposed so the seed script and mongosh can be run from the host. Drop this
+      # in production — the API reaches Mongo over the internal network.
+      - '127.0.0.1:27017:27017'
+    healthcheck:
+      # A real command, not a port probe: the port opens well before Mongo is ready
+      # to accept queries, and the API would fail its first request.
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'db.runCommand({ping:1}).ok']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  redis:
+    # 6.2+ would be enough, but 7 is current. The token service deliberately avoids
+    # `GETDEL` (6.2+) via a Lua script, so 6.0 also works.
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - 'yes'
+      - --maxmemory
+      - 256mb
+      # The cache is disposable and every entry has a TTL, so evicting the
+      # least-recently-used entry under pressure is correct. `noeviction` would
+      # instead start failing writes.
+      - --maxmemory-policy
+      - allkeys-lru
+    volumes:
+      - redis-data:/data
+    ports:
+      - '127.0.0.1:6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      # Waits for readiness, not just for the container to start — otherwise the API
+      # boots, fails to connect, and exits before Mongo is accepting queries.
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      API_PORT: 4000
+      API_HOST: 0.0.0.0
+      # Service names, not localhost: inside the network each container has its own
+      # loopback.
+      MONGODB_URI: mongodb://mongo:27017/analytics
+      REDIS_URL: redis://redis:6379
+      REDIS_PREFIX: analytics
+      # The browser's origin, which is the host's port mapping — not the service name.
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET in .env}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-7d}
+      BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-10}
+      CACHE_TTL_OVERVIEW: ${CACHE_TTL_OVERVIEW:-30}
+      CACHE_TTL_TIMESERIES: ${CACHE_TTL_TIMESERIES:-60}
+      CACHE_TTL_HEAVY: ${CACHE_TTL_HEAVY:-300}
+      SIMULATOR_ENABLED: ${SIMULATOR_ENABLED:-true}
+      SIMULATOR_INTERVAL_MS: ${SIMULATOR_INTERVAL_MS:-2000}
+      SIMULATOR_EVENTS_PER_TICK: ${SIMULATOR_EVENTS_PER_TICK:-6}
+      SEED_DAYS: ${SEED_DAYS:-90}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-Password123!}
+      DEFAULT_ORG_SLUG: ${DEFAULT_ORG_SLUG:-acme-retail}
+    ports:
+      - '4000:4000'
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Build-time, because Next inlines NEXT_PUBLIC_* into the client bundle.
+        # Changing these requires a rebuild, not a restart.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
+        NEXT_PUBLIC_SOCKET_URL: ${NEXT_PUBLIC_SOCKET_URL:-http://localhost:4000}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      # Server-side fetches during SSR stay on the internal network.
+      API_INTERNAL_URL: http://api:4000
+    ports:
+      - '3000:3000'
+
+volumes:
+  mongo-data:
+  redis-data:

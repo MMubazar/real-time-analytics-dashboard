@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // CommonJS keeps relative imports extensionless and keeps the CJS-only parts
+    // of the Express ecosystem (swagger-ui-express, cors) friction-free.
+    "module": "CommonJS",
+    "moduleResolution": "Node10",
+    "outDir": "./dist",
+    // `rootDir` lives in tsconfig.build.json only. Setting it here would make
+    // typechecking the `tests/` directory an error, since those files sit outside
+    // `src/` by design.
+    // No path aliases on purpose: `node dist/main.js` would need a runtime
+    // resolver (tsc-alias / tsconfig-paths) to honour them, so the build stays
+    // dependency-free by using relative imports throughout.
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts", "vitest.config.ts"]
+}

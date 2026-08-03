@@ -1,0 +1,494 @@
+@import 'tailwindcss';
+
+/**
+ * Design tokens.
+ *
+ * Dark values are declared under two scopes: the media query follows the OS
+ * setting, and the `[data-theme]` scope follows the in-app toggle. The toggle must
+ * win in both directions, so the media block is wrapped in `:where(:not(...))` —
+ * that keeps its specificity at zero and lets an explicit light stamp beat OS dark.
+ *
+ * Every colour is from the validated palette in `lib/viz-tokens.ts`. The two must
+ * agree: charts read the TS values, chrome reads these.
+ */
+
+/**
+ * Three typefaces, three jobs.
+ *
+ * The product is an instrument panel, so the type is set like one:
+ *
+ *  - **Space Grotesk** for figures and headings. Its digits have real character —
+ *    the flagged 1, the flat-topped 7 — which is what makes a KPI read as a readout
+ *    rather than as body copy scaled up.
+ *  - **Instrument Sans** for interface text. A workhorse with more personality than
+ *    the usual neutral grotesk, and narrow enough to survive a dense filter row.
+ *  - **IBM Plex Mono** for data: table cells, deltas, timestamps, badges. Every
+ *    number that stacks vertically is monospaced, so columns align by construction.
+ *
+ * The `--font-*` values below are injected by `next/font` on the html element, so
+ * the fallbacks are what render if a font request fails.
+ */
+@theme {
+  --font-sans:
+    var(--font-instrument-sans), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display:
+    var(--font-space-grotesk), var(--font-instrument-sans), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, 'SF Mono', 'Cascadia Mono', monospace;
+}
+
+:root {
+  color-scheme: light;
+
+  --surface: #fcfcfb;
+  --plane: #f9f9f7;
+  --surface-raised: #ffffff;
+  --surface-hover: #f2f1ed;
+
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted: #898781;
+
+  --grid: #e1e0d9;
+  --baseline: #c3c2b7;
+  --border: rgba(11, 11, 11, 0.1);
+  --border-strong: rgba(11, 11, 11, 0.18);
+
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+
+  --status-good: #0ca30c;
+  --status-warning: #fab219;
+  --status-serious: #ec835a;
+  --status-critical: #d03b3b;
+
+  --delta-good: #006300;
+  --delta-bad: #d03b3b;
+
+  --focus-ring: #2a78d6;
+
+  --radius-card: 10px;
+  --radius-control: 7px;
+
+  /**
+   * Elevation.
+   *
+   * Two layers per step — a tight contact shadow plus a wide soft one — because a
+   * single blur reads as a glow rather than as height. The alphas are low enough
+   * that a grid of twelve cards does not turn the page grey.
+   */
+  --elev-1: 0 1px 1.5px rgba(11, 11, 11, 0.04), 0 1px 4px rgba(11, 11, 11, 0.03);
+  --elev-2: 0 1px 2px rgba(11, 11, 11, 0.05), 0 4px 12px rgba(11, 11, 11, 0.05);
+  --elev-3: 0 2px 4px rgba(11, 11, 11, 0.06), 0 12px 28px rgba(11, 11, 11, 0.1);
+
+  /** The graph-paper field behind everything. */
+  --dot-grid: rgba(11, 11, 11, 0.055);
+
+  /**
+   * Motion.
+   *
+   * One easing vocabulary shared by the CSS transitions and the JS timelines, so a
+   * hover and a GSAP tween on the same element decelerate the same way.
+   */
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-overshoot: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  --dur-fast: 140ms;
+  --dur-base: 240ms;
+  --dur-slow: 460ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme='light'])) {
+    color-scheme: dark;
+
+    --surface: #1a1a19;
+    --plane: #0d0d0d;
+    --surface-raised: #222221;
+    --surface-hover: #2c2c2a;
+
+    --text-primary: #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted: #898781;
+
+    --grid: #2c2c2a;
+    --baseline: #383835;
+    --border: rgba(255, 255, 255, 0.1);
+    --border-strong: rgba(255, 255, 255, 0.18);
+
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+
+    --delta-good: #0ca30c;
+    --delta-bad: #e66767;
+
+    --focus-ring: #3987e5;
+
+    /* On a dark plane a drop shadow is nearly invisible, so each step also carries
+       a 1px top inner highlight — that is what actually reads as a raised edge. */
+    --elev-1: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 1px 3px rgba(0, 0, 0, 0.4);
+    --elev-2: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 14px rgba(0, 0, 0, 0.45);
+    --elev-3: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 14px 32px rgba(0, 0, 0, 0.55);
+
+    --dot-grid: rgba(255, 255, 255, 0.045);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --surface: #1a1a19;
+  --plane: #0d0d0d;
+  --surface-raised: #222221;
+  --surface-hover: #2c2c2a;
+
+  --text-primary: #ffffff;
+  --text-secondary: #c3c2b7;
+  --text-muted: #898781;
+
+  --grid: #2c2c2a;
+  --baseline: #383835;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+
+  --delta-good: #0ca30c;
+  --delta-bad: #e66767;
+
+  --focus-ring: #3987e5;
+
+  --elev-1: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --elev-2: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 14px rgba(0, 0, 0, 0.45);
+  --elev-3: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 14px 32px rgba(0, 0, 0, 0.55);
+
+  --dot-grid: rgba(255, 255, 255, 0.045);
+}
+
+* {
+  border-color: var(--border);
+}
+
+html {
+  /* The scrollbar appearing when content grows would otherwise shift the whole
+     dashboard sideways on every filter change. */
+  scrollbar-gutter: stable;
+}
+
+/**
+ * The plane is graph paper.
+ *
+ * A 22px dot grid at ~5% alpha, painted as a background layer on the body rather
+ * than as a fixed pseudo-element — a positioned `::before` would paint above the
+ * in-flow dashboard content and need a z-index fight with every card.
+ * `background-attachment: fixed` keeps the grid still while the page scrolls, so it
+ * reads as the surface the panels sit on rather than as texture stuck to them.
+ */
+body {
+  background-color: var(--plane);
+  background-image: radial-gradient(var(--dot-grid) 1px, transparent 1px);
+  background-size: 22px 22px;
+  background-attachment: fixed;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Visible focus for keyboard users, suppressed for pointer clicks. */
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/**
+ * Reduced motion.
+ *
+ * CSS animation and transition are neutralised here. The GSAP timelines and the
+ * framer-motion components check the same preference in JS — `MotionConfig
+ * reducedMotion="user"` for the declarative side, `prefersReducedMotion()` from
+ * `lib/motion.ts` for the imperative side — because a `transition-duration`
+ * override cannot stop a JS tween that writes inline transforms frame by frame.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Primitives                                                          */
+/* ------------------------------------------------------------------ */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--elev-1);
+  transition:
+    box-shadow var(--dur-base) var(--ease-out-quart),
+    border-color var(--dur-base) var(--ease-out-quart);
+}
+
+/**
+ * Opt-in hover response, for cards that are genuinely one object you inspect.
+ *
+ * Only the shadow and the border move. Lifting a 300px chart card on hover would
+ * drag the plot with it and make a reader chasing a data point feel the ground
+ * shift; the small KPI tiles animate their own transform instead, in the component.
+ */
+.card-interactive:hover {
+  box-shadow: var(--elev-3);
+  border-color: var(--border-strong);
+}
+
+/**
+ * Micro-label.
+ *
+ * Monospaced and letterspaced, which is the instrument-panel convention for a
+ * channel name sitting above a readout. Used for KPI labels and section eyebrows.
+ */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Table rows and axis ticks stack vertically, so they get tabular figures. */
+.tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/**
+ * Large standalone figures use the display face and proportional digits.
+ *
+ * `tabular-nums` at display size makes a number like 121 look loose and gappy;
+ * equal-width digits are only worth it where numbers stack vertically.
+ *
+ * Declared after `.tabular` deliberately: a few elements carry both classes, and on
+ * those the display face is the one that should win.
+ */
+.figure {
+  font-family: var(--font-display);
+  font-variant-numeric: proportional-nums;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+
+/**
+ * Refetch treatment.
+ *
+ * The previous render is held at reduced opacity rather than replaced by a
+ * skeleton: a skeleton on every filter change causes a layout jump and a flash,
+ * and the stale numbers are more useful for the 200ms than an empty box.
+ */
+.is-refetching {
+  opacity: 0.55;
+  transition: opacity 120ms ease-out;
+}
+
+/* Screen-reader-only text that stays focusable (skip links). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+.focus\:not-sr-only:focus {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+}
+
+/**
+ * Wide content scrolls inside its own container.
+ *
+ * Tables and the 24-column heatmap are wider than a phone. Without this the page
+ * body scrolls horizontally, which breaks the whole layout rather than just the
+ * one element that is genuinely too wide.
+ */
+.scroll-x {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--status-good);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-good) 22%, transparent);
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.live-dot--on {
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+/* ------------------------------------------------------------------ */
+/* Live ribbon — the header's throughput tape                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * One bar per socket tick, oldest at the left. Heights come from real event counts
+ * in `LiveRibbon`; everything here is only the look.
+ *
+ * Every bar is two nested elements, and the split is not cosmetic. The inner
+ * `.ribbon-bar` carries a `scaleY` that encodes the tick's event count; the outer
+ * `.ribbon-slot` carries the arrival animation. Nested transforms multiply, so GSAP
+ * can grow a new bar into place without overwriting the value it is supposed to be
+ * showing. Both scale from the baseline, which is why each needs the origin.
+ *
+ * Scaling rather than resizing also keeps the tape on the compositor: a tick costs
+ * one composited frame and no layout, which matters when it repeats every two
+ * seconds for as long as the tab is open.
+ */
+.ribbon-slot {
+  display: block;
+  flex: 0 0 auto;
+  transform-origin: bottom center;
+}
+
+.ribbon-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 1px;
+  transform-origin: bottom center;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--series-1) 40%, transparent),
+    var(--series-1)
+  );
+}
+
+.ribbon-bar--idle {
+  background: var(--baseline);
+  opacity: 0.45;
+}
+
+/** A slow specular pass over the tape, so an idle dashboard still reads as awake. */
+@keyframes ribbon-sweep {
+  0% {
+    transform: translateX(-40%);
+  }
+  100% {
+    transform: translateX(140%);
+  }
+}
+.ribbon-sweep {
+  position: absolute;
+  inset: 0;
+  width: 30%;
+  pointer-events: none;
+  /* 8%, not 16%: at the higher alpha the pass read as a pale block sliding over the
+     tape rather than as light moving across it, and over an unfilled stretch it looked
+     like a loading bar. It should be barely perceptible. */
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--series-1) 8%, transparent),
+    transparent
+  );
+  animation: ribbon-sweep 6s linear infinite;
+}
+
+/* ------------------------------------------------------------------ */
+/* Loading shimmer                                                     */
+/* ------------------------------------------------------------------ */
+
+@keyframes shimmer-pass {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/**
+ * Used only where there is genuinely nothing to show yet — a chart chunk still
+ * downloading. Never on refetch: `.is-refetching` holds the real numbers instead.
+ */
+.shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--text-primary) 5%, transparent),
+    transparent
+  );
+  animation: shimmer-pass 1.5s var(--ease-out-quart) infinite;
+}
+
+/* ------------------------------------------------------------------ */
+/* Login ambient field                                                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Two very low-alpha radial washes drifting behind the sign-in card. This is the
+ * one place ambient decoration is warranted: the page holds a single 320px card and
+ * nothing else, so the surface itself has to carry the product's character.
+ */
+@keyframes field-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, -2%, 0) scale(1.08);
+  }
+}
+
+.ambient-field {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      26% 30% at 30% 26%,
+      color-mix(in srgb, var(--series-1) 10%, transparent),
+      transparent 68%
+    ),
+    radial-gradient(
+      22% 26% at 72% 70%,
+      color-mix(in srgb, var(--series-3) 7%, transparent),
+      transparent 68%
+    );
+  animation: field-drift 22s ease-in-out infinite;
+}

@@ -1,0 +1,41 @@
+# Keeping the build context small matters: everything here is uploaded to the
+# daemon on every build, and node_modules alone is hundreds of megabytes that the
+# Dockerfile reinstalls from the lockfile anyway.
+node_modules
+**/node_modules
+dist
+**/dist
+.next
+**/.next
+coverage
+**/coverage
+*.tsbuildinfo
+
+# Secrets must never be baked into an image layer. Configuration is injected at
+# runtime by compose; `.env.example` stays for documentation.
+.env
+.env.*
+!.env.example
+
+.git
+.github
+.gitignore
+
+docs
+*.md
+!README.md
+
+logs
+*.log
+npm-debug.log*
+
+.vscode
+.idea
+.DS_Store
+
+# Test and tooling files the runtime image has no use for.
+**/tests
+**/*.test.ts
+**/*.test.tsx
+**/vitest.config.ts
+e2e-probe*.mjs

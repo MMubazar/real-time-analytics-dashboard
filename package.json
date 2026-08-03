@@ -1,0 +1,44 @@
+{
+  "name": "realtime-analytics-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-tenant real-time business analytics platform built on Clean Architecture",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "npm run dev --workspace @analytics/api",
+    "dev:web": "npm run dev --workspace @analytics/web",
+    "build": "npm run build --workspace @analytics/shared && npm run build --workspace @analytics/api && npm run build --workspace @analytics/web",
+    "build:shared": "npm run build --workspace @analytics/shared",
+    "start": "concurrently -n api,web -c cyan,magenta \"npm:start:api\" \"npm:start:web\"",
+    "start:api": "npm run start --workspace @analytics/api",
+    "start:web": "npm run start --workspace @analytics/web",
+    "seed": "npm run seed --workspace @analytics/api",
+    "test": "npm run test --workspaces --if-present",
+    "test:api": "npm run test --workspace @analytics/api",
+    "test:web": "npm run test --workspace @analytics/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,json,md,css}\"",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down -v"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "concurrently": "^10.0.4",
+    "eslint": "^9.39.5",
+    "jsdom": "^28.1.0",
+    "prettier": "^3.9.6",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.65.0",
+    "vitest": "^4.1.10"
+  }
+}
